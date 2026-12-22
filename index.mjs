@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url"
 import { buildHunyuanSnapshot } from "./core.mjs"
 import { signParams, submitGeneration, fetchGeneration } from "./hunyuan.mjs"
 import { browserLoginMethod } from "./browser-login.mjs"
+import { createModelFetch, HUNYUAN_MODELS } from "./model-api.mjs"
 
 const PROVIDER = "hunyuan3d"
 const QUOTA_URL = "https://3d.hunyuan.tencent.com/api/3d/quotainfo"
@@ -56,11 +57,16 @@ export const Hunyuan3DQuotaPlugin = async (input) => {
   config: async (cfg) => {
     cfg.provider ??= {}
     cfg.provider[PROVIDER] ??= { name: "腾讯混元3D", models: {} }
+    cfg.provider[PROVIDER].npm ??= "@ai-sdk/openai-compatible"
+    cfg.provider[PROVIDER].api ??= "https://3d.hunyuan.tencent.com"
+    cfg.provider[PROVIDER].models = { ...HUNYUAN_MODELS, ...(cfg.provider[PROVIDER].models || {}) }
   },
   auth: {
     provider: PROVIDER,
     methods: [browserLoginMethod(configDir), { type: "api", label: "高级：粘贴网页 Cookie", placeholder: "3d.hunyuan.tencent.com 请求头里的 Cookie 整行" }],
-    async loader(getAuth) { return {} },
+    async loader(getAuth) {
+      return { baseURL: "https://3d.hunyuan.tencent.com", fetch: createModelFetch(getAuth) }
+    },
     async usage(getAuth) {
       const auth = await getAuth()
       if (auth?.type !== "api") return { error: "需要网页 Cookie 登录", windows: [] }

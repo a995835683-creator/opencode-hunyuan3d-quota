@@ -68,6 +68,17 @@ function connectCdp(wsUrl) {
   })
 }
 
+async function chromePrepare(port) {
+  let list
+  try { const r = await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(1000) }); if (!r.ok) return; list = await r.json() } catch { return }
+  const page = (list || []).find((t) => t.type === 'page' && t.webSocketDebuggerUrl)
+  if (!page) return
+  let cdp
+  try {
+    cdp = await connectCdp(page.webSocketDebuggerUrl)
+    await cdp.send('Runtime.evaluate', { expression: "(() => { try { for (const f of document.querySelectorAll('iframe')) { if ((f.src || '').includes('notice.html')) f.style.display = 'none' } if (window.__magpieHunyuanPrepared) return 'ok'; if ((document.body.innerText || '').includes('扫码登录')) { window.__magpieHunyuanPrepared = true; return 'ok' } const b = document.querySelector('.login-btn'); if (b) { b.click(); window.__magpieHunyuanPrepared = true } return 'ok' } catch (e) { return 'err' } })()", returnByValue: true })
+  } catch {} finally { try { cdp && cdp.close() } catch {} }
+}
 async function chromeCookies(port) {
   let list
   try { const r = await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(1000) }); if (!r.ok) return []; list = await r.json() } catch { return [] }
@@ -116,6 +127,7 @@ export async function openBrowserLogin(configDir, opts = {}) {
       while (Date.now() < deadline) {
         if (signal && signal.aborted) return { type: 'failed', error: '登录已取消' }
         if (child.exitCode !== null) return { type: 'failed', error: '登录窗口已关闭：请重新点击「腾讯混元3D 网页登录」' }
+        await chromePrepare(port)
         const cookies = await chromeCookies(port)
         const hc = cookies.filter((c) => { const d = String(c.domain || '').replace(/^\./, '').toLowerCase(); return d === 'hunyuan.tencent.com' || d.endsWith('.hunyuan.tencent.com') })
         if (hc.length) {

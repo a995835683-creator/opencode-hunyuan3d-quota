@@ -15,7 +15,13 @@ magpie plugin login hunyuan3d
 magpie plugin login hunyuan3d --account 账号B   # 再登一个账号；每个账号各登一次
 magpie quota
 ```
-登录提示填「腾讯混元3D 网页 Cookie」：浏览器登录 https://3d.hunyuan.tencent.com → 开发者工具 → Network → 刷新 → 点任意 api/3d/quotainfo 请求 → Request Headers → 复制 Cookie 整行（可带 Cookie: 前缀）。Cookie 过期（HTTP 401 web cookie user is empty）就重新 login 粘贴新 Cookie。
+## 登录（推荐：网页登录）
+1. 在 Magpie 插件页的账号登录里点「腾讯混元3D 网页登录」。
+2. 插件会自动打开专用的 Chrome 登录窗口：在窗口里点「登录」→ 用微信扫码 / QQ / 邮箱登录。
+3. 登录成功后会自动保存这个账号并关闭窗口，不用复制 Cookie。
+再登一个账号：重复点「腾讯混元3D 网页登录」登另一个账号即可；所有账号的额度会自动加进聚合面板。
+
+高级方式：登录方式里仍可选「高级：粘贴网页 Cookie」手动粘贴。浏览器登录 https://3d.hunyuan.tencent.com → 开发者工具 → Network → 点任意 api/3d/quotainfo 请求 → Request Headers → 复制 Cookie 整行。Cookie 过期就重新登录。
 
 ## 生成工具
 - hunyuan3d_generate：参数 prompt 必填，count 1-4（默认 1），modelType 默认 text2ModelV3.6。按已登录账号顺序尝试，成功返回该账号和 creationsId。

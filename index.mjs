@@ -3,6 +3,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { buildHunyuanSnapshot } from "./core.mjs"
 import { signParams, submitGeneration, fetchGeneration } from "./hunyuan.mjs"
+import { browserLoginMethod } from "./browser-login.mjs"
 
 const PROVIDER = "hunyuan3d"
 const QUOTA_URL = "https://3d.hunyuan.tencent.com/api/3d/quotainfo"
@@ -58,7 +59,7 @@ export const Hunyuan3DQuotaPlugin = async (input) => {
   },
   auth: {
     provider: PROVIDER,
-    methods: [{ type: "api", label: "腾讯混元3D 网页 Cookie", placeholder: "3d.hunyuan.tencent.com 请求头里的 Cookie 整行" }],
+    methods: [browserLoginMethod(configDir), { type: "api", label: "高级：粘贴网页 Cookie", placeholder: "3d.hunyuan.tencent.com 请求头里的 Cookie 整行" }],
     async loader(getAuth) { return {} },
     async usage(getAuth) {
       const auth = await getAuth()

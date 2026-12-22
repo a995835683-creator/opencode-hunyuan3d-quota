@@ -1,6 +1,6 @@
 {
   "name": "opencode-hunyuan3d-quota",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Magpie provider plugin: 腾讯混元3D 网页端额度（quota + 全账号聚合面板 + 生成工具）",
   "type": "module",
   "main": "./index.mjs",
@@ -10,7 +10,8 @@
     "hunyuan.mjs",
     "panel/quota.html",
     "panel/quota.js",
-    "README.md"
+    "README.md",
+    "browser-login.mjs"
   ],
   "keywords": [
     "opencode",

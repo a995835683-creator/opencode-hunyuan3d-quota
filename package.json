@@ -34,7 +34,12 @@
           "en": "Hunyuan3D quota"
         }
       }
-    ]
+    ],
+    "name": "混元3D 额度",
+    "summary": {
+      "zh": "腾讯混元3D 网页端额度：逐账号用量、全账号聚合面板、生成工具",
+      "en": "Tencent Hunyuan3D web quota: per-account usage, all-account total panel, generation tools"
+    }
   },
   "repository": {
     "type": "git",

@@ -1,0 +1,48 @@
+{
+  "name": "opencode-hunyuan3d-quota",
+  "version": "0.1.0",
+  "description": "Magpie provider plugin: 腾讯混元3D 网页端额度（quota + 全账号聚合面板 + 生成工具）",
+  "type": "module",
+  "main": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "core.mjs",
+    "hunyuan.mjs",
+    "panel/quota.html",
+    "panel/quota.js",
+    "README.md"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "hunyuan3d",
+    "tencent",
+    "quota",
+    "magpie",
+    "magpie-plugin"
+  ],
+  "license": "MIT",
+  "magpie": {
+    "maxConcurrency": 4,
+    "panels": [
+      {
+        "slot": "usage",
+        "file": "panel/quota.html",
+        "title": "混元3D 额度总览",
+        "titles": {
+          "zh": "混元3D 额度总览",
+          "en": "Hunyuan3D quota"
+        }
+      }
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/a995835683-creator/opencode-hunyuan3d-quota.git"
+  },
+  "homepage": "https://usemagpie.ai/p/github/a995835683-creator/opencode-hunyuan3d-quota",
+  "bugs": {
+    "url": "https://github.com/a995835683-creator/opencode-hunyuan3d-quota/issues"
+  },
+  "author": "a995835683-creator"
+}

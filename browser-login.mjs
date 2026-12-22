@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer as createNetServer } from 'node:net'
 import { createServer as createHttpServer } from 'node:http'
@@ -117,8 +117,9 @@ export async function openBrowserLogin(configDir, opts = {}) {
         if (signal && signal.aborted) return { type: 'failed', error: '登录已取消' }
         if (child.exitCode !== null) return { type: 'failed', error: '登录窗口已关闭：请重新点击「腾讯混元3D 网页登录」' }
         const cookies = await chromeCookies(port)
-        const hc = cookies.filter((c) => String(c.domain || '').replace(/^\./, '') === 'hunyuan.tencent.com')
+        const hc = cookies.filter((c) => { const d = String(c.domain || '').replace(/^\./, '').toLowerCase(); return d === 'hunyuan.tencent.com' || d.endsWith('.hunyuan.tencent.com') })
         if (hc.length) {
+        try { appendFileSync(join(configDir, 'hunyuan-login-debug.log'), new Date().toISOString() + ' cookies=' + hc.length + '\n') } catch {}
           const cookie = hc.map((c) => c.name + '=' + c.value).join('; ')
           const v = await quotaWithCookie(cookie)
           if (v.ok) {

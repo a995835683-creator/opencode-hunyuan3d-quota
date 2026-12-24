@@ -129,7 +129,7 @@ export async function openBrowserLogin(configDir, opts = {}) {
         if (child.exitCode !== null) return { type: 'failed', error: '登录窗口已关闭：请重新点击「腾讯混元3D 网页登录」' }
         await chromePrepare(port)
         const cookies = await chromeCookies(port)
-        const hc = cookies.filter((c) => { const d = String(c.domain || '').replace(/^\./, '').toLowerCase(); return d === 'hunyuan.tencent.com' || d.endsWith('.hunyuan.tencent.com') })
+        const hc = cookies.filter((c) => { const d = String(c.domain || '').replace(/^\./, '').toLowerCase(); return d === 'tencent.com' || d.endsWith('.tencent.com') })
         if (hc.length) {
         try { appendFileSync(join(configDir, 'hunyuan-login-debug.log'), new Date().toISOString() + ' cookies=' + hc.length + '\n') } catch {}
           const cookie = hc.map((c) => c.name + '=' + c.value).join('; ')

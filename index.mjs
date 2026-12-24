@@ -164,7 +164,7 @@ async function listAccountCookies(configDir) {
 function buildTools(configDir) {
   return {
     hunyuan3d_generate: {
-      description: "用腾讯混元3D网页端生成 3D 模型（消耗账号的今日生成次数）。prompt 必填；count 1-4 可选。按已登录账号顺序尝试，返回 worksId。",
+      description: "用腾讯混元3D网页端生成 3D 模型（每次消耗账号的 1 次今日生成次数）。prompt 必填。成功返回 worksId；再用 status 工具查进度，pipelineStatus=2 才算完成。",
       args: { type: "object", properties: { prompt: { type: "string", description: "生成 3D 模型的文字描述" } }, required: ["prompt"] },
       execute: async (args) => {
         const accounts = await listAccountCookies(configDir)
@@ -182,7 +182,7 @@ function buildTools(configDir) {
       },
     },
     hunyuan3d_status: {
-      description: "查询腾讯混元3D生成任务的状态（worksId 来自 hunyuan3d_generate）。",
+      description: "查询腾讯混元3D生成任务的状态（worksId 来自 generate 工具）。data.pipelineStatus=2 为完成（有 glbUrl/fbxUrl/plyUrl/封面），1 为生成中。",
       args: { type: "object", properties: { worksId: { type: "string", description: "任务 id" } }, required: ["worksId"] },
       execute: async (args) => {
         const accounts = await listAccountCookies(configDir)
@@ -195,7 +195,7 @@ function buildTools(configDir) {
       },
     },
     hunyuan3d_quota_snapshot: {
-      description: "当前腾讯混元3D所有账号的聚合额度快照（总量/已用/剩余）。",
+      description: "当前腾讯混元3D所有账号的聚合额度快照（总量/已用/剩余）。用户问还剩多少额度时调用。",
       args: { type: "object", properties: {} },
       execute: async () => JSON.stringify(lastSnapshot)
     }

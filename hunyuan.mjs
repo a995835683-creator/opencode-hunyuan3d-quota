@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto"
+import { createHmac, randomUUID } from "node:crypto"
 
 export const HUNYUAN_ORIGIN = "https://3d.hunyuan.tencent.com"
 export const DEFAULT_MODEL = "text2ModelV3.6"
@@ -22,22 +22,31 @@ export function signParams(params, now = Date.now(), nonce = randomNonce(16)) {
   return g
 }
 
+export function randomRequestId() { return randomUUID().replace(/-/g, "").slice(0, 22) }
+
+// 3D Studio「高模生成 → 文生3D」实际调用的接口（v3.6）。
+// 旧 /api/3d/creations/generations 已废弃：HTTP 400 configInfo not found。
 export function buildGenerationBody(prompt, opts = {}) {
   const promptText = String(prompt ?? "").trim()
   if (!promptText) throw new Error("prompt 不能为空")
-  const count = Math.max(1, Math.min(4, Number(opts.count) || 1))
-  return { sceneType: "playGround3D", title: promptText.slice(0, 30), prompt: promptText, modelType: opts.modelType || DEFAULT_MODEL, count }
+  return {
+    prompt: promptText,
+    modelVersion: opts.modelVersion || "v3.6",
+    faceCount: Number(opts.faceCount) || 2000000,
+    textureStyle: opts.textureStyle || "",
+    enableTexture: opts.enableTexture !== false,
+    textureOptions: opts.textureOptions || { texRes: "4K", texFmt: "jpeg", removeLighting: true, seamLess: false },
+    requestId: opts.requestId || randomRequestId(),
+  }
 }
 
 export async function submitGeneration(cookie, prompt, opts = {}) {
   const body = buildGenerationBody(prompt, opts)
-  const q = signParams({})
-  const qs = new URLSearchParams({ timestamp: String(q.timestamp), nonce: q.nonce, sign: q.sign }).toString()
   let res
   try {
-    res = await fetch(HUNYUAN_ORIGIN + "/api/3d/creations/generations?" + qs, {
+    res = await fetch(HUNYUAN_ORIGIN + "/api/game3d/geometry_generation/text2geometry_v2", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-source": "web", "x-product": "hunyuan3d", cookie, origin: HUNYUAN_ORIGIN, referer: HUNYUAN_ORIGIN + "/" },
+      headers: { "content-type": "application/json", "x-source": "web", "x-product": "hunyuan3d", cookie, origin: HUNYUAN_ORIGIN, referer: HUNYUAN_ORIGIN + "/studio/creation/model/high" },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(30000),
     })
@@ -46,19 +55,28 @@ export async function submitGeneration(cookie, prompt, opts = {}) {
   let data = null
   try { data = JSON.parse(text) } catch {}
   if (!res.ok) return { ok: false, status: res.status, error: text.slice(0, 300) }
+  if (data && data.errNo != null && data.errNo !== 0) return { ok: false, error: String(data.errMsg || data.errNo).slice(0, 300) }
   if (data && data.error) return { ok: false, error: String(data.error.message || data.error.code || JSON.stringify(data.error)).slice(0, 300) }
-  const creationsId = data?.data?.creationsId ?? data?.creationsId ?? data?.data?.id ?? data?.id
-  if (!creationsId) return { ok: false, error: "响应未返回 creationsId：" + text.slice(0, 300) }
-  return { ok: true, creationsId, raw: data }
+  const worksId = data?.worksId ?? data?.data?.worksId ?? data?.data?.creationsId
+  if (!worksId) return { ok: false, error: "响应未返回 worksId：" + text.slice(0, 300) }
+  return { ok: true, worksId, requestId: data.requestId || body.requestId, raw: data }
 }
 
-export async function fetchGeneration(cookie, creationsId) {
-  const url = HUNYUAN_ORIGIN + "/api/3d/creations/detail?creationsId=" + encodeURIComponent(creationsId)
+export async function fetchGeneration(cookie, worksId) {
   try {
-    const res = await fetch(url, { headers: { "x-source": "web", "x-product": "hunyuan3d", cookie }, signal: AbortSignal.timeout(30000) })
+    const res = await fetch(HUNYUAN_ORIGIN + "/api/game3d/general_info/get_works_list", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-source": "web", "x-product": "hunyuan3d", cookie, origin: HUNYUAN_ORIGIN },
+      body: JSON.stringify({ worksPipeline: 0, worksIds: [worksId], offset: 0, limit: 30, requestId: randomRequestId() }),
+      signal: AbortSignal.timeout(30000),
+    })
     const text = await res.text()
     let data = null; try { data = JSON.parse(text) } catch {}
     if (!res.ok) return { ok: false, status: res.status, error: text.slice(0, 300) }
-    return { ok: true, data }
+    const list = data?.data?.list || data?.list || []
+    const item = Array.isArray(list) ? list.find((x) => x && x.worksId === worksId) || list[0] : null
+    if (!item) return { ok: false, error: "get_works_list 未找到任务：" + text.slice(0, 300) }
+    if (data?.errNo != null && data.errNo !== 0) return { ok: false, error: String(data.errMsg || data.errNo).slice(0, 300) }
+    return { ok: true, data: item }
   } catch (e) { return { ok: false, error: e?.message || String(e) } }
 }

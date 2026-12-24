@@ -164,16 +164,16 @@ async function listAccountCookies(configDir) {
 function buildTools(configDir) {
   return {
     hunyuan3d_generate: {
-      description: "用腾讯混元3D网页端生成 3D 模型（消耗账号的今日生成次数）。prompt 必填；count 1-4 可选。按已登录账号顺序尝试，返回 creationsId。",
-      args: { type: "object", properties: { prompt: { type: "string", description: "生成 3D 模型的文字描述" }, count: { type: "integer", minimum: 1, maximum: 4, description: "生成数量，默认 1" }, modelType: { type: "string", description: "模型，默认 text2ModelV3.6" } }, required: ["prompt"] },
+      description: "用腾讯混元3D网页端生成 3D 模型（消耗账号的今日生成次数）。prompt 必填；count 1-4 可选。按已登录账号顺序尝试，返回 worksId。",
+      args: { type: "object", properties: { prompt: { type: "string", description: "生成 3D 模型的文字描述" } }, required: ["prompt"] },
       execute: async (args) => {
         const accounts = await listAccountCookies(configDir)
         if (!accounts.length) return "没有已登录的混元3D账号：先运行 magpie plugin login hunyuan3d，把 3d.hunyuan.tencent.com 的 Cookie 粘进去。"
         const errs = []
         for (const a of accounts) {
           try {
-            const r = await submitGeneration(a.cookie, args?.prompt, { count: args?.count, modelType: args?.modelType })
-            if (r.ok) return JSON.stringify({ ok: true, account: a.account, creationsId: r.creationsId, next: "用 hunyuan3d_status 查进度" })
+            const r = await submitGeneration(a.cookie, args?.prompt, { modelVersion: "v3.6", faceCount: 2000000 })
+            if (r.ok) return JSON.stringify({ ok: true, account: a.account, worksId: r.worksId, next: "用 hunyuan3d_status 查进度" })
             errs.push(a.account + ": " + r.error)
             if (r.status === 401) continue
           } catch (e) { errs.push(a.account + ": " + (e?.message || String(e))) }
@@ -182,13 +182,13 @@ function buildTools(configDir) {
       },
     },
     hunyuan3d_status: {
-      description: "查询腾讯混元3D生成任务的状态（creationsId 来自 hunyuan3d_generate）。",
-      args: { type: "object", properties: { creationsId: { type: "string", description: "任务 id" } }, required: ["creationsId"] },
+      description: "查询腾讯混元3D生成任务的状态（worksId 来自 hunyuan3d_generate）。",
+      args: { type: "object", properties: { worksId: { type: "string", description: "任务 id" } }, required: ["worksId"] },
       execute: async (args) => {
         const accounts = await listAccountCookies(configDir)
         if (!accounts.length) return "没有已登录的混元3D账号"
         for (const a of accounts) {
-          const r = await fetchGeneration(a.cookie, args?.creationsId)
+          const r = await fetchGeneration(a.cookie, args?.worksId)
           if (r.ok) return JSON.stringify(r.data).slice(0, 4000)
         }
         return "查询失败"

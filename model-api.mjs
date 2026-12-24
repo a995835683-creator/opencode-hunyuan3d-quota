@@ -31,26 +31,34 @@ function normalizeDetail(resp) {
   return d?.data && typeof d.data === "object" && !Array.isArray(d.data) ? d.data : d
 }
 
-export async function waitForGeneration(cookie, creationsId, opts = {}) {
-  const deadline = Date.now() + (opts.timeoutMs || 240000)
+export async function waitForGeneration(cookie, worksId, opts = {}) {
+  const deadline = Date.now() + (opts.timeoutMs || 600000)
   let last = null
   while (Date.now() < deadline) {
     if (opts.signal && opts.signal.aborted) return { ok: false, status: "aborted", data: last }
-    const r = await fetchGeneration(cookie, creationsId)
+    const r = await fetchGeneration(cookie, worksId)
     if (r.ok) {
       last = normalizeDetail(r.data)
-      const st = String(last?.status ?? "").toLowerCase()
-      if (st && st !== "wait" && st !== "processing" && st !== "waiting" && st !== "queued") return { ok: true, status: st, data: last }
+      const ps = Number(last?.pipelineStatus ?? last?.status)
+      if (ps === 2) return { ok: true, status: "success", data: last }
+      if (!Number.isFinite(ps) && last?.modelInfo?.geometryGenerationRsp?.glbUrl) return { ok: true, status: "success", data: last }
+      if (last?.modelInfo?.errorCode) return { ok: false, status: "failed", data: last }
     }
     await sleep(opts.intervalMs || 2000)
   }
   return { ok: false, status: "timeout", data: last }
 }
 
-function resultText(creationsId, outcome) {
-  const body = outcome.data == null ? "" : JSON.stringify(outcome.data).slice(0, 6000)
-  if (outcome.ok) return "腾讯混元3D 生成完成（任务 " + creationsId + "）\n" + body
-  return "腾讯混元3D 生成失败/超时（任务 " + creationsId + "，状态 " + outcome.status + "）\n" + body
+function resultText(worksId, outcome) {
+  const item = outcome.data || {}
+  const g = item?.modelInfo?.geometryGenerationRsp || {}
+  const lines = [outcome.ok ? "腾讯混元3D 生成完成（任务 " + worksId + "）" : "腾讯混元3D 生成失败/超时（任务 " + worksId + "，状态 " + outcome.status + "）"]
+  if (g.glbUrl) lines.push("GLB: " + g.glbUrl)
+  if (g.fbxUrl) lines.push("FBX: " + g.fbxUrl)
+  if (g.plyUrl) lines.push("PLY: " + g.plyUrl)
+  if (g.imageUrl) lines.push("封面: " + g.imageUrl)
+  if (!g.glbUrl) lines.push(JSON.stringify(item).slice(0, 6000))
+  return lines.join("\n")
 }
 
 function chatCompletion(content, model) {
@@ -75,11 +83,10 @@ export function createModelFetch(getAuth) {
     if (!cookie) return new Response("没有登录腾讯混元3D：请先在 Magpie 的 腾讯混元3D 账号登录里完成网页登录", { status: 401, headers: { "content-type": "text/plain; charset=utf-8" } })
     const prompt = promptFromChat(body)
     if (!prompt) return new Response("请在消息里写要生成的 3D 模型描述（prompt）", { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } })
-    const mt = String(body.model || "").includes("text2ModelLowPoly") ? "text2ModelLowPolyV3.1" : "text2ModelV3.6"
-    const sub = await submitGeneration(cookie, prompt, { modelType: mt, count: 1 })
+    const sub = await submitGeneration(cookie, prompt, { modelVersion: "v3.6", faceCount: 2000000 })
     if (!sub.ok) return new Response("腾讯混元3D 提交失败：" + (sub.error || "未知错误"), { status: sub.status || 502, headers: { "content-type": "text/plain; charset=utf-8" } })
-    const outcome = await waitForGeneration(cookie, sub.creationsId, { timeoutMs: 240000, intervalMs: 2000, signal: init.signal })
-    const content = resultText(sub.creationsId, outcome)
+    const outcome = await waitForGeneration(cookie, sub.worksId, { timeoutMs: 600000, intervalMs: 2000, signal: init.signal })
+    const content = resultText(sub.worksId, outcome)
     return body.stream ? sseResponse(content, body.model) : chatCompletion(content, body.model)
   }
 }
